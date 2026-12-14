@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>위하고 사업소득 변환기 v3</title>
+<title>위하고 사업소득 변환기 v3.1</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root {
@@ -108,7 +108,7 @@
 <div class="header">
   <div>
     <h1>🔄 위하고 사업소득 변환기</h1>
-    <div class="sub">거래처 급여 엑셀 → 위하고 SmartA 사업소득 양식 변환 · v3.0</div>
+    <div class="sub">거래처 급여 엑셀 → 위하고 SmartA 사업소득 양식 변환 · v3.1 (2027 기타 인적용역 2.2% 추가)</div>
   </div>
 </div>
 
@@ -149,7 +149,8 @@
         <div class="field">
           <label>세율</label>
           <select id="taxRate">
-            <option value="3.3">3.3% (거주자)</option>
+            <option value="3.3">3.3% (거주자 — 2026년 지급분, 2027년 이후 보험모집인·방문판매·음료배달·의료보건용역)</option>
+            <option value="2.2">2.2% (기타 인적용역 — 2027.1.1. 이후 지급분)</option>
             <option value="8.8">8.8% (거주자 특례)</option>
             <option value="22">22% (비거주자)</option>
           </select>
@@ -509,22 +510,24 @@ document.getElementById('btnConvert').onclick = function() {
 
     if (!name && !rrnRaw) return; // 빈 행 스킵
 
-    // 금액 역산
-    var grossAmt;
-    if (amtBase === 'net') {
-      grossAmt = Math.round(amtNum / (1 - taxRateVal / 100 * 1.1));
-    } else {
-      grossAmt = Math.round(amtNum);
-    }
-
     // 위하고 기준: 소득세율 3% (지방소득세 0.3% 별도), 1원 미만 절사
+    // 2027.1.1. 이후 지급분: 기타 인적용역 소득세 2% + 지방 0.2% (2026.12.2. 국회 통과 소득세법 개정)
     var incomeTaxRate, localTaxRate;
     if (Math.abs(taxRateVal - 3.3) < 0.01) {
       incomeTaxRate = 0.03; localTaxRate = 0.003;
+    } else if (Math.abs(taxRateVal - 2.2) < 0.01) {
+      incomeTaxRate = 0.02; localTaxRate = 0.002;
     } else if (Math.abs(taxRateVal - 8.8) < 0.01) {
       incomeTaxRate = 0.08; localTaxRate = 0.008;
     } else {
       incomeTaxRate = 0.20; localTaxRate = 0.02;
+    }
+    // 금액 역산 (v3.1: 실수령액 역산 시 세율 합계(예: 3.3%)로 나눔 — 종전 3.3%×1.1 오류 수정)
+    var grossAmt;
+    if (amtBase === 'net') {
+      grossAmt = Math.round(amtNum / (1 - (incomeTaxRate + localTaxRate)));
+    } else {
+      grossAmt = Math.round(amtNum);
     }
     var incomeTax = Math.floor(grossAmt * incomeTaxRate);   // 1원 미만 절사
     var localTax  = Math.floor(grossAmt * localTaxRate);    // 1원 미만 절사
@@ -650,7 +653,7 @@ document.getElementById('btnDownload').onclick = function() {
   convertedData.forEach(function(d, i) {
     var attrFmt = d.attrMonth.slice(0,4) + '.' + d.attrMonth.slice(4);
     var payFmt  = d.payDate.slice(0,4) + '.' + d.payDate.slice(4,6) + '.' + d.payDate.slice(6);
-    var wRate = Math.abs(d.taxRate-3.3)<0.01 ? 3 : Math.abs(d.taxRate-8.8)<0.01 ? 8 : 20;
+    var wRate = Math.abs(d.taxRate-3.3)<0.01 ? 3 : Math.abs(d.taxRate-2.2)<0.01 ? 2 : Math.abs(d.taxRate-8.8)<0.01 ? 8 : 20;
 
     var row = [
       N(i+1), S(attrFmt), S(payFmt), S(d.name), S(d.rrnRaw),
